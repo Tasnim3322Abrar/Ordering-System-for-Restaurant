@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Kitchen board{% endblock %}
+{% block body_class %}staff{% endblock %}
+{% block content %}
+<header class="topbar">
+  <h1>Kitchen board</h1>
+  <nav><a href="{{ url_for('staff_history') }}">Order history</a><a href="{{ url_for('staff_logout') }}">Log out</a></nav>
+</header>
+<div id="board" class="board">{% include "_board.html" %}</div>
+<script>
+async function act(id, status, minutes) {
+  const r = await fetch('/api/staff/order/' + id, {method: 'POST',
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify({status, minutes})});
+  if (r.status === 401) location = '/staff/login';
+  refresh();
+}
+function custom(id) {
+  const m = parseInt(prompt('Minutes to prepare?', '15'), 10);
+  if (m > 0) act(id, 'preparing', m);
+}
+function cancelOrder(id) { if (confirm('Cancel this order?')) act(id, 'cancelled'); }
+let known = document.querySelectorAll('#board section:first-child .ticket').length;
+function beep() {
+  try {
+    const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator();
+    o.connect(c.destination); o.frequency.value = 880; o.start(); o.stop(c.currentTime + 0.25);
+  } catch (e) {}
+}
+async function refresh() {
+  const r = await fetch('/api/staff/board');
+  if (r.status === 401) { location = '/staff/login'; return; }
+  const html = await r.text();
+  const box = document.getElementById('board');
+  box.innerHTML = html;
+  const n = box.querySelectorAll('section:first-child .ticket').length;
+  if (n > known) beep();
+  known = n;
+}
+setInterval(refresh, 5000);
+</script>
+{% endblock %}

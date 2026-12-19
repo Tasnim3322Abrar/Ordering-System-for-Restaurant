@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="hero">
+  <h1>{{ restaurant }}</h1>
+  <p>Fresh from the kitchen to your table.</p>
+  {% if error %}<p class="alert">{{ error }}</p>
+  {% else %}<p class="hint">Scan the QR code on your table to see the menu and order.</p>{% endif %}
+</header>
+{% endblock %}

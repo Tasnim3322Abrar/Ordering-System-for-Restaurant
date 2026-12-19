@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Order history{% endblock %}
+{% block body_class %}staff{% endblock %}
+{% block content %}
+<header class="topbar">
+  <h1>Order history</h1>
+  <nav><a href="{{ url_for('staff_board') }}">Kitchen board</a><a href="{{ url_for('staff_logout') }}">Log out</a></nav>
+</header>
+<main class="history">
+  <form method="get" class="filter">
+    <label for="date">Day</label>
+    <input id="date" type="date" name="date" value="{{ day }}">
+    <button class="btn" type="submit">Show</button>
+    <a class="btn ghost" href="{{ url_for('export_csv', date=day) }}">Download CSV</a>
+  </form>
+  <p class="sum">{{ orders|length }} orders · Revenue {{ currency }}{{ '%.2f' % revenue }}</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>#</th><th>Table</th><th>Items</th><th>Total</th><th>Status</th><th>Placed</th><th>Prep</th><th>Ready</th><th>Served</th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+      <tr>
+        <td>{{ o.id }}</td><td>{{ o.table_no }}</td>
+        <td>{% for i in o['items'] %}{{ i.qty }}× {{ i.name }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+        <td>{{ currency }}{{ '%.2f' % o.total }}</td><td>{{ o.status }}</td>
+        <td>{{ o.created_at }}</td><td>{{ o.prep_minutes or '' }}{% if o.prep_minutes %} min{% endif %}</td>
+        <td>{{ o.ready_at or '' }}</td><td>{{ o.served_at or '' }}</td>
+      </tr>
+    {% else %}<tr><td colspan="9">No orders yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</main>
+{% endblock %}

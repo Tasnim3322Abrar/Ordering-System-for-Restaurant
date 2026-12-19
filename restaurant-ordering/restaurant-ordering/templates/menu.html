@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Menu · Table {{ table }}{% endblock %}
+{% block content %}
+<header class="hero small">
+  <div class="table-badge">Table {{ table }}</div>
+  <h1>{{ restaurant }}</h1>
+  <p>Pick what you like, we'll cook it fresh and bring it to you.</p>
+</header>
+
+<nav class="chips">
+  {% for cat in categories %}<a href="#cat-{{ loop.index }}">{{ cat }}</a>{% endfor %}
+</nav>
+
+<main class="menu">
+  {% for cat, items in categories.items() %}
+  <section id="cat-{{ loop.index }}">
+    <h2>{{ cat }}</h2>
+    {% for it in items %}
+    <article class="dish">
+      <div class="emoji" aria-hidden="true">{{ it.emoji }}</div>
+      <div class="info">
+        <h3>{{ it.name }}</h3>
+        <p>{{ it.description }}</p>
+        <strong>{{ currency }}{{ '%.2f' % it.price }}</strong>
+      </div>
+      <div class="qty">
+        <button type="button" onclick="change({{ it.id }},-1)" aria-label="Remove one {{ it.name }}">−</button>
+        <span id="q{{ it.id }}">0</span>
+        <button type="button" onclick="change({{ it.id }},1)" aria-label="Add one {{ it.name }}">+</button>
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</main>
+
+<div id="bar" class="cartbar">
+  <span id="barText"></span>
+  <button type="button" class="btn" onclick="openSheet()">Review order</button>
+</div>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-body">
+    <h2>Your order · Table {{ table }}</h2>
+    <ul id="lines" class="lines"></ul>
+    <label for="note">Anything we should know? (allergies, no spice…)</label>
+    <textarea id="note" rows="2" maxlength="300"></textarea>
+    <p id="err" class="alert" hidden></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn ghost" onclick="closeSheet()">Back to menu</button>
+      <button type="button" class="btn" id="send" onclick="send()">Place order</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const TABLE = {{ table }}, KEY = {{ key|tojson }}, CUR = {{ currency|tojson }};
+const items = {{ lookup|tojson }};
+const cart = {};
+const money = n => CUR + n.toFixed(2);
+
+function change(id, d) {
+  const q = Math.max(0, Math.min(20, (cart[id] || 0) + d));
+  if (q) cart[id] = q; else delete cart[id];
+  document.getElementById('q' + id).textContent = q;
+  render();
+}
+function totals() {
+  let c = 0, t = 0;
+  for (const id in cart) { c += cart[id]; t += cart[id] * items[id].price; }
+  return {c, t};
+}
+function render() {
+  const {c, t} = totals();
+  document.getElementById('bar').classList.toggle('show', c > 0);
+  document.getElementById('barText').textContent = c + (c === 1 ? ' item · ' : ' items · ') + money(t);
+}
+function openSheet() {
+  const ul = document.getElementById('lines');
+  ul.innerHTML = '';
+  for (const id in cart) {
+    const li = document.createElement('li');
+    li.innerHTML = '<span></span><b></b>';
+    li.children[0].textContent = cart[id] + ' × ' + items[id].name;
+    li.children[1].textContent = money(cart[id] * items[id].price);
+    ul.appendChild(li);
+  }
+  const li = document.createElement('li');
+  li.className = 'total';
+  li.innerHTML = '<span>Total</span><b></b>';
+  li.children[1].textContent = money(totals().t);
+  ul.appendChild(li);
+  document.getElementById('sheet').hidden = false;
+}
+function closeSheet() { document.getElementById('sheet').hidden = true; }
+async function send() {
+  const btn = document.getElementById('send'), err = document.getElementById('err');
+  err.hidden = true; btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const res = await fetch('/api/order', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        table: TABLE, k: KEY, note: document.getElementById('note').value,
+        items: Object.keys(cart).map(id => ({id: +id, qty: cart[id]}))
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+    window.location = data.url;
+  } catch (e) {
+    err.textContent = e.message + ' Please try again.'; err.hidden = false;
+    btn.disabled = false; btn.textContent = 'Place order';
+  }
+}
+</script>
+{% endblock %}

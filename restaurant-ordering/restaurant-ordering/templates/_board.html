@@ -1,0 +1,23 @@
+{% macro card(o) %}
+<article class="ticket">
+  <header><b>Table {{ o.table_no }}</b><span>#{{ o.id }} · {{ o.time }}</span></header>
+  <ul>{% for i in o['items'] %}<li>{{ i.qty }} × {{ i.name }}</li>{% endfor %}</ul>
+  {% if o.note %}<p class="note">Note: {{ o.note }}</p>{% endif %}
+  {% if o.status == 'new' %}
+    <div class="acts">
+      <span>Start cooking, ready in:</span>
+      {% for m in (5, 10, 15, 20, 30) %}<button onclick="act({{ o.id }},'preparing',{{ m }})">{{ m }} min</button>{% endfor %}
+      <button onclick="custom({{ o.id }})">Other</button>
+      <button class="danger" onclick="cancelOrder({{ o.id }})">Cancel</button>
+    </div>
+  {% elif o.status == 'preparing' %}
+    <p class="timer">{% if o.remaining > 0 %}{{ (o.remaining / 60)|round(0, 'ceil')|int }} min left{% else %}Time is up{% endif %} (set {{ o.prep_minutes }} min)</p>
+    <div class="acts"><button class="go" onclick="act({{ o.id }},'ready')">Mark ready</button></div>
+  {% else %}
+    <div class="acts"><button class="go" onclick="act({{ o.id }},'served')">Mark served</button></div>
+  {% endif %}
+</article>
+{% endmacro %}
+<section><h2>New <em>{{ cols.new|length }}</em></h2>{% for o in cols.new %}{{ card(o) }}{% else %}<p class="empty">No new orders.</p>{% endfor %}</section>
+<section><h2>Cooking <em>{{ cols.preparing|length }}</em></h2>{% for o in cols.preparing %}{{ card(o) }}{% else %}<p class="empty">Nothing cooking.</p>{% endfor %}</section>
+<section><h2>Ready to serve <em>{{ cols.ready|length }}</em></h2>{% for o in cols.ready %}{{ card(o) }}{% else %}<p class="empty">Nothing waiting.</p>{% endfor %}</section>

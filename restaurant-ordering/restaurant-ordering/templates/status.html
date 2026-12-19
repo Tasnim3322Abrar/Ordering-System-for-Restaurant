@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Your order{% endblock %}
+{% block content %}
+<header class="hero small">
+  <div class="table-badge">Table {{ order.table_no }}</div>
+  <h1>Order received</h1>
+  <p>Thank you! Keep this page open to follow your order.</p>
+</header>
+<main class="status">
+  <div class="steps" id="steps">
+    <div data-s="new">Received</div><div data-s="preparing">Cooking</div>
+    <div data-s="ready">Ready</div><div data-s="served">Served</div>
+  </div>
+  <p id="msg" class="big"></p>
+  <ul class="lines">
+    {% for i in order['items'] %}<li><span>{{ i.qty }} × {{ i.name }}</span><b>{{ currency }}{{ '%.2f' % (i.qty * i.price) }}</b></li>{% endfor %}
+    <li class="total"><span>Total</span><b>{{ currency }}{{ '%.2f' % order.total }}</b></li>
+  </ul>
+</main>
+<script>
+const ORDER = ["new", "preparing", "ready", "served"];
+let remaining = null, status = {{ order.status|tojson }};
+function paint() {
+  const idx = ORDER.indexOf(status);
+  document.querySelectorAll('#steps div').forEach((d, i) => d.classList.toggle('on', i <= idx));
+  const m = document.getElementById('msg');
+  if (status === 'new') m.textContent = 'Waiting for the kitchen to confirm…';
+  else if (status === 'preparing') {
+    const mins = Math.ceil((remaining || 0) / 60);
+    m.textContent = mins > 0 ? 'Cooking now. About ' + mins + ' min to go.' : 'Almost there, just finishing up.';
+  }
+  else if (status === 'ready') m.textContent = 'Your food is ready. Your waiter is bringing it.';
+  else if (status === 'served') m.textContent = 'Enjoy your meal!';
+  else m.textContent = 'This order was cancelled. Please ask your waiter.';
+}
+async function poll() {
+  try {
+    const r = await fetch('/api/order/{{ order.code }}');
+    const d = await r.json();
+    status = d.status; remaining = d.remaining; paint();
+  } catch (e) {}
+}
+setInterval(() => { if (remaining !== null && remaining > 0) { remaining--; paint(); } }, 1000);
+setInterval(poll, 5000);
+poll();
+</script>
+{% endblock %}
